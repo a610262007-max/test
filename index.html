@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>舞雲智網 - 智能報價單系統</title>
+
+<script src="https://cdn.tailwindcss.com"></script>
+<link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+<script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700;900&display=swap');
+body { font-family: 'Noto Sans TC', sans-serif; }
+
+@media print {
+  @page { size: A4; margin: 0; }
+  body { font-size: 9pt; }
+  .no-print { display: none !important; }
+  .print-area { width: 210mm; height: 296mm; overflow: hidden; }
+  .a4-paper { padding: 5mm 10mm !important; box-shadow: none !important; }
+}
+
+.a4-paper {
+  width: 210mm;
+  min-height: 297mm;
+  background: white;
+  margin: 0 auto;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+  padding: 15mm;
+  display: flex;
+  flex-direction: column;
+}
+</style>
+</head>
+
+<body class="bg-gray-100 text-gray-700">
+<div id="root"></div>
+
+<script type="text/babel">
+const { useState } = React;
+
+/* ===== 固定條款（會自動記住） ===== */
+const TERMS_KEY = "5cloud_default_terms_v1";
+const DEFAULT_TERMS = `備註與條款 (Terms & Conditions)
+1. 付款條件： 驗收後月結 30 天
+
+2. 匯款資訊： 兆豐國際商業銀行(017) 新竹分行 | 帳號：203-09-06002-1 | 戶名：舞雲智網股份有限公司
+
+3. 有效期限： 本報價單有效期限為15天內，逾期請重新詢價。`;
+
+const loadDefaultTerms = () =>
+  localStorage.getItem(TERMS_KEY) || DEFAULT_TERMS;
+
+const saveDefaultTerms = (v) =>
+  localStorage.setItem(TERMS_KEY, v);
+
+/* ===== 經辦人員清單 ===== */
+const SALES_REPS = [
+  "黃永裕 Eddy",
+  "管翊揚 Yang",
+  "林靜美 Shaders",
+  "吳玥瑨 Yueh",
+  "陳念慈 Nico",
+  "李靜 Lidia",
+];
+
+/* ===== 新報價單模板 ===== */
+const createNewQuotation = () => ({
+  customerName: '',
+  customerTaxId: '',
+  projectName: '',
+  salesRep: '',
+  quotationDate: new Date().toISOString().split('T')[0],
+  validUntil: new Date(Date.now() + 15 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+  paymentTerms: loadDefaultTerms(),
+  items: [{
+    id: Date.now().toString(),
+    description: '',
+    unit: '式',
+    quantity: 1,
+    unitPrice: 0
+  }]
+});
+
+function App() {
+  const [data, setData] = useState(createNewQuotation());
+
+  const handleChange = (f, v) => {
+    setData(p => ({ ...p, [f]: v }));
+    if (f === 'paymentTerms') saveDefaultTerms(v);
+  };
+
+  const handleItemChange = (id, f, v) => {
+    setData(p => ({
+      ...p,
+      items: p.items.map(i => i.id === id ? { ...i, [f]: v } : i)
+    }));
+  };
+
+  const addItem = () =>
+    setData(p => ({ ...p, items: [...p.items, {
+      id: Date.now().toString(),
+      description: '', unit: '式', quantity: 1, unitPrice: 0
+    }]}));
+
+  const handleReset = () => {
+    if (confirm('確定要重新開一張新報價單嗎？')) {
+      setData(createNewQuotation());
+    }
+  };
+
+  const subtotal = data.items.reduce((s, i) => s + i.quantity * i.unitPrice, 0);
+  const tax = Math.round(subtotal * 0.05);
+  const total = subtotal + tax;
+
+  return (
+    <div className="min-h-screen p-6">
+      <div className="no-print flex gap-3 mb-4">
+        <button onClick={handleReset} className="px-4 py-2 bg-gray-300 rounded">
+          <i className="fas fa-broom"></i> 新開報價單
+        </button>
+        <button onClick={() => window.print()} className="px-4 py-2 bg-blue-600 text-white rounded">
+          <i className="fas fa-print"></i> 下載 PDF / 列印
+        </button>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="lg:col-span-4 space-y-4 no-print">
+          <input placeholder="客戶名稱" value={data.customerName}
+            onChange={e => handleChange('customerName', e.target.value)}
+            className="w-full p-2 border rounded" />
+
+          <input placeholder="統一編號" value={data.customerTaxId}
+            onChange={e => handleChange('customerTaxId', e.target.value)}
+            className="w-full p-2 border rounded" />
+
+          <input placeholder="專案名稱" value={data.projectName}
+            onChange={e => handleChange('projectName', e.target.value)}
+            className="w-full p-2 border rounded" />
+
+          <select value={data.salesRep}
+            onChange={e => handleChange('salesRep', e.target.value)}
+            className="w-full p-2 border rounded">
+            <option value="">請選擇經辦人員</option>
+            {SALES_REPS.map(n => <option key={n}>{n}</option>)}
+          </select>
+
+          <textarea rows="6" value={data.paymentTerms}
+            onChange={e => handleChange('paymentTerms', e.target.value)}
+            className="w-full p-2 border rounded" />
+        </div>
+
+        <div className="lg:col-span-8 print-area">
+          <div className="a4-paper">
+            <h1 className="text-xl font-bold mb-4">報價單</h1>
+            <p>客戶：{data.customerName}</p>
+            <p>經辦：{data.salesRep}</p>
+
+            <table className="w-full mt-4 border">
+              <thead>
+                <tr><th>項目</th><th>數量</th><th>單價</th><th>小計</th></tr>
+              </thead>
+              <tbody>
+                {data.items.map(i => (
+                  <tr key={i.id}>
+                    <td>{i.description}</td>
+                    <td>{i.quantity}</td>
+                    <td>{i.unitPrice}</td>
+                    <td>{i.quantity * i.unitPrice}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+
+            <div className="mt-auto">
+              <p>未稅小計：{subtotal}</p>
+              <p>稅額：{tax}</p>
+              <p className="font-bold">總計：{total}</p>
+
+              <pre className="mt-4 whitespace-pre-wrap">{data.paymentTerms}</pre>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById('root')).render(<App />);
+</script>
+</body>
+</html>
